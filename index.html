@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transportation</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root { color-scheme: light dark; --bg:#eef6f4; --card:#fff; --text:#12302b; --accent:#0f766e; --on:#fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1716; --card:#162523; --text:#e3f2ef; --accent:#5eead4; --on:#06211d; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:640px; margin:auto; padding:16px; }
+  h1 { color:var(--accent); margin:4px 0; }
+  section { background:var(--card); border-radius:14px; padding:14px; margin:12px 0; }
+  input, button { width:100%; padding:11px; margin:4px 0; font:inherit; border-radius:8px; border:1px solid #8886; }
+  button { background:var(--accent); color:var(--on); cursor:pointer; border:0; }
+  button.pick { background:transparent; color:var(--text); border:1px solid #8886; text-align:left; }
+  #map { height:320px; border-radius:14px; }
+  .row { display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid #8884; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Transportation</h1>
+  <small>Plan a trip anywhere in Bengaluru.</small>
+
+  <section>
+    <input id="from" placeholder="Start: area, street or landmark" aria-label="Start">
+    <div id="fromList"></div>
+    <button id="locate">Use my location as start</button>
+    <input id="to" placeholder="Destination" aria-label="Destination">
+    <div id="toList"></div>
+    <button id="plan">Plan trip</button>
+    <div id="status" aria-live="polite"></div>
+  </section>
+
+  <div id="map"></div>
+  <section><h2>Travel options</h2><div id="options">Plan a trip to see options.</div></section>
+  <section><h2>Direct buses on this trip</h2><div id="buses">Plan a trip to see buses.</div><p><a id="gmaps" target="_blank" rel="noopener" hidden>See bus numbers and timings in Google Maps</a></p></section>
+  <section><h2>Famous spots on the way</h2><div id="spots">Plan a trip to see places.</div></section>
+  <section><h2>Stops near your start</h2><div id="stops">Choose a start point.</div></section>
+  <small>Fares and times are estimates without live traffic. Bus routes come from OpenStreetMap and may be incomplete. Check the operator app before travelling.</small>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const points = { from:null, to:null };
+const markers = {};
+let line;
+let trip = 0; // ignores late replies from an older trip
+
+const map = L.map("map").setView([12.9716, 77.5946], 11);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  { attribution:"© OpenStreetMap contributors" }).addTo(map);
+const spotLayer = L.layerGroup().addTo(map);
+
+const say = text => $("status").textContent = text;
+
+async function getJSON(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+// Tries several map data servers, one request at a time
+const SERVERS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+];
+let queue = Promise.resolve();
+
+function overpass(query) {
+  const run = async () => {
+    for (const url of SERVERS) {
+      try {
+        const data = await getJSON(url, { method:"POST",
+          body:new URLSearchParams({ data:query }), signal:AbortSignal.timeout(12000) });
+        if (!data.remark) return data; // a remark means the server gave up
+      } catch (e) {}
+    }
+    throw new Error("All map servers failed");
+  };
+  const result = queue.then(run);
+  queue = result.catch(() => {});
+  return result;
+}
+
+function row(text, onclick) {
+  const el = document.createElement(onclick ? "button" : "div");
+  el.className = onclick ? "pick" : "row";
+  el.textContent = text;
+  if (onclick) el.onclick = onclick;
+  return el;
+}
+
+// Search places inside Bengaluru only (Photon, OpenStreetMap data)
+async function search(key) {
+  const q = $(key).value.trim();
+  if (q.length < 3) return;
+  const data = await getJSON("https://photon.komoot.io/api/?limit=5&bbox=77.30,12.75,77.85,13.20&q=" + encodeURIComponent(q));
+  const list = $(key + "List");
+  list.replaceChildren();
+  if (!data.features.length) list.textContent = "No place found. Try another name.";
+  data.features.forEach(f => {
+    const p = f.properties;
+    const name = [p.name, p.street, p.district, p.postcode].filter(Boolean).join(", ");
+    list.append(row(name, () => choose(key, f.geometry.coordinates[1], f.geometry.coordinates[0], name)));
+  });
+}
+
+function choose(key, lat, lon, name) {
+  points[key] = { lat, lon };
+  $(key).value = name;
+  $(key + "List").replaceChildren();
+  if (markers[key]) markers[key].remove();
+  markers[key] = L.marker([lat, lon]).addTo(map);
+  map.setView([lat, lon], 14);
+  clearRoute();
+  if (key === "from") nearby(lat, lon);
+}
+
+function clearRoute() {
+  trip++;
+  if (line) line.remove();
+  spotLayer.clearLayers();
+  $("gmaps").hidden = true;
+  $("options").textContent = "Press Plan trip to see options.";
+  $("buses").textContent = "Plan a trip to see buses.";
+  $("spots").textContent = "Plan a trip to see places.";
+}
+
+// Search after the user pauses typing
+["from", "to"].forEach(key => {
+  let timer;
+  $(key).oninput = () => {
+    points[key] = null;
+    clearRoute();
+    clearTimeout(timer);
+    timer = setTimeout(() => search(key).catch(() => say("Search failed. Check your internet.")), 600);
+  };
+});
+
+$("locate").onclick = () => {
+  if (!window.isSecureContext) return say("Location needs an https link.");
+  if (!navigator.geolocation) return say("Location is not supported.");
+  say("Getting your location...");
+  navigator.geolocation.getCurrentPosition(
+    p => {
+      const { latitude, longitude } = p.coords;
+      if (latitude < 12.75 || latitude > 13.20 || longitude < 77.30 || longitude > 77.85)
+        return say("You appear to be outside Bengaluru. Type a start point.");
+      say("");
+      choose("from", latitude, longitude, "My location");
+    },
+    e => say(e.code === 1 ? "Location is blocked. Allow it in your browser settings."
+                          : "Could not get your location. Turn on GPS and try again."),
+    { enableHighAccuracy:true, timeout:15000 }
+  );
+};
+
+$("plan").onclick = async () => {
+  const a = points.from, b = points.to;
+  if (!a || !b) return say("Pick both places from the suggestions.");
+  clearRoute();
+  const id = trip;
+  say("Finding route...");
+  try {
+    let route, rough = false;
+    try {
+      const data = await getJSON(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson`,
+        { signal:AbortSignal.timeout(10000) });
+      route = data.routes[0];
+    } catch (e) {
+      rough = true;
+      const distance = map.distance([a.lat, a.lon], [b.lat, b.lon]) * 1.3;
+      const coordinates = Array.from({ length:51 }, (_, i) =>
+        [a.lon + (b.lon - a.lon) * i / 50, a.lat + (b.lat - a.lat) * i / 50]);
+      route = { distance, duration:distance / 6, geometry:{ type:"LineString", coordinates } };
+    }
+    if (id !== trip) return;
+    const km = route.distance / 1000;
+    line = L.geoJSON(route.geometry, { style:{ weight:5, color:"#0f766e" } }).addTo(map);
+    map.fitBounds(line.getBounds(), { padding:[20, 20] });
+    showOptions(km, route.duration / 60);
+    say(rough ? `About ${km.toFixed(1)} km (rough estimate, route server busy)` : `${km.toFixed(1)} km by road`);
+    $("gmaps").href = `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=transit`;
+    $("gmaps").hidden = false;
+    buses(a, b, id);
+    famousSpots(route.geometry.coordinates);
+  } catch (e) {
+    say("Could not find a route. Please try again.");
+  }
+};
+
+// Bus routes that stop near both the start and the destination
+async function buses(a, b, id) {
+  const stands = MAJOR.filter(s => s.type === "Bus");
+  const basic = note => $("buses").replaceChildren(
+    row(`Board near: ${stopText(nearest(a, stands)[0])}`),
+    row(`Get down near: ${stopText(nearest(b, stands)[0])}`),
+    row(note));
+  basic("Looking for live route numbers...");
+  const near = p => `node(around:700,${p.lat},${p.lon})[highway=bus_stop]->.s;
+    node(around:700,${p.lat},${p.lon})[public_transport=platform]->.p;
+    (rel(bn.s)[route=bus]; rel(bn.p)[route=bus];)`;
+  const query = `[out:json][timeout:25];${near(a)}->.a;${near(b)}->.b;rel.a.b;out tags 40;`;
+  try {
+    const data = await overpass(query);
+    if (id !== trip) return;
+    const found = new Map();
+    data.elements.forEach(e => {
+      const t = e.tags;
+      const ref = t.ref || t.name;
+      if (ref && !found.has(ref))
+        found.set(ref, t.from && t.to ? `${ref}: ${t.from} to ${t.to}` : ref);
+    });
+    if (found.size) $("buses").replaceChildren(...[...found.values()].map(text => row(text)));
+    else basic("No direct route number found. Use the Google Maps link below.");
+  } catch (e) {
+    if (id === trip) basic("Route numbers unavailable. Use the Google Maps link below.");
+  }
+}
+
+// Major stops (approximate positions), shown when live data is missing
+const MAJOR = [
+  ...[["Majestic",12.9757,77.5728],["Cubbon Park",12.9810,77.5975],["MG Road",12.9755,77.6068],
+    ["Trinity",12.9730,77.6170],["Indiranagar",12.9783,77.6386],["Baiyappanahalli",12.9907,77.6525],
+    ["KR Puram",13.0000,77.6775],["Whitefield (Kadugodi)",12.9956,77.7576],["Vijayanagar",12.9709,77.5374],
+    ["Mysore Road",12.9467,77.5301],["Yeshwanthpur",13.0233,77.5500],["Peenya",13.0330,77.5332],
+    ["KR Market",12.9608,77.5746],["Lalbagh",12.9466,77.5800],["Jayanagar",12.9296,77.5801],
+    ["Banashankari",12.9152,77.5736],["Central Silk Board",12.9173,77.6228],["Electronic City",12.8465,77.6700]
+  ].map(([name,lat,lon]) => ({ type:"Metro", name, lat, lon })),
+  ...[["Kempegowda Bus Station",12.9774,77.5713],["Shivajinagar Bus Station",12.9857,77.6040],
+    ["KR Market Bus Stand",12.9633,77.5775],["Shantinagar Bus Station",12.9570,77.5970],
+    ["Banashankari Bus Station",12.9172,77.5738],["Silk Board Junction",12.9177,77.6238],
+    ["Yeshwanthpur Bus Station",13.0206,77.5560],["Hebbal Bus Stop",13.0358,77.5970]
+  ].map(([name,lat,lon]) => ({ type:"Bus", name, lat, lon })),
+  ...[["KSR Bengaluru",12.9781,77.5696],["Bengaluru Cantonment",12.9934,77.5981],
+    ["Yesvantpur Junction",13.0236,77.5510]
+  ].map(([name,lat,lon]) => ({ type:"Rail", name, lat, lon }))
+];
+
+const nearest = (p, list) => list
+  .map(s => ({ ...s, m:map.distance([p.lat, p.lon], [s.lat, s.lon]) }))
+  .sort((x, y) => x.m - y.m);
+
+const stopText = s => `${s.type}: ${s.name} (${(s.m / 1000).toFixed(1)} km away)`;
+
+// Famous Bengaluru places (approximate positions), built in so they always load
+const PLACES = [
+  ["Lalbagh Botanical Garden",12.9507,77.5848], ["Cubbon Park",12.9763,77.5929],
+  ["Vidhana Soudha",12.9797,77.5907], ["Bangalore Palace",12.9987,77.5920],
+  ["Tipu Sultan's Summer Palace",12.9593,77.5737], ["Bull Temple",12.9425,77.5682],
+  ["ISKCON Temple",13.0098,77.5511], ["Visvesvaraya Museum",12.9752,77.5963],
+  ["National Gallery of Modern Art",12.9895,77.5880], ["Ulsoor Lake",12.9830,77.6200],
+  ["St. Mary's Basilica",12.9820,77.6046], ["Commercial Street",12.9822,77.6083],
+  ["MG Road",12.9756,77.6068], ["KR Market",12.9633,77.5775],
+  ["Gavi Gangadhareshwara Temple",12.9480,77.5630], ["HAL Aerospace Museum",12.9551,77.6819],
+  ["Phoenix Marketcity",12.9959,77.6963], ["Sankey Tank",13.0098,77.5737],
+  ["Banashankari Temple",12.9152,77.5736], ["Agara Lake",12.9215,77.6416],
+  ["Madiwala Lake",12.9065,77.6170], ["Hebbal Lake",13.0463,77.5918],
+  ["Bannerghatta Biological Park",12.8003,77.5770]
+];
+
+function famousSpots(coords) {
+  const found = PLACES.map(([name, lat, lon]) => {
+    let d = Infinity, i = 0;
+    coords.forEach(([x, y], k) => {
+      const m = map.distance([lat, lon], [y, x]);
+      if (m < d) { d = m; i = k; }
+    });
+    return { name, lat, lon, d, i };
+  });
+  let shown = found.filter(s => s.d <= 2000).sort((x, y) => x.i - y.i);
+  // nothing close: suggest the nearest ones as a detour
+  if (!shown.length) shown = found.sort((x, y) => x.d - y.d).slice(0, 5);
+
+  $("spots").replaceChildren(...shown.map(s => {
+    const text = `${s.name} (${(s.d / 1000).toFixed(1)} km from route)`;
+    const pin = L.circleMarker([s.lat, s.lon], { radius:7, color:"#b45309", fillOpacity:0.8 })
+      .bindPopup(s.name).addTo(spotLayer);
+    return row(text, () => {
+      map.setView([s.lat, s.lon], 15);
+      pin.openPopup();
+      $("map").scrollIntoView({ behavior:"smooth" });
+    });
+  }));
+}
+
+// Sample rates. time = factor applied to driving time
+function showOptions(km, driveMin) {
+  const options = [
+    { name:"Bus",       fare:6 + 2 * km,   min:driveMin * 1.8 + 10 },
+    { name:"Bike taxi", fare:20 + 8 * km,  min:driveMin + 5 },
+    { name:"Auto",      fare:36 + 18 * Math.max(0, km - 2), min:driveMin * 1.3 + 5 },
+    { name:"Cab",       fare:80 + 22 * km, min:driveMin * 1.3 + 8 }
+  ];
+  if (km <= 3) options.push({ name:"Walk", fare:0, min:km * 12 });
+  const fastest = Math.min(...options.map(o => o.min));
+  const cheapest = Math.min(...options.map(o => o.fare));
+  $("options").innerHTML = options.sort((x, y) => x.fare - y.fare).map(o => {
+    const tag = (o.fare === cheapest ? " · Cheapest" : "") + (o.min === fastest ? " · Fastest" : "");
+    return `<div class="row"><span>${o.name}${tag}</span><b>₹${Math.round(o.fare)} · ${Math.round(o.min)} min</b></div>`;
+  }).join("");
+}
+
+// Real bus and rail/metro stops from OpenStreetMap (Overpass)
+async function nearby(lat, lon) {
+  $("stops").replaceChildren(...nearest({ lat, lon }, MAJOR).slice(0, 6).map(s => row(stopText(s))));
+  const query = `[out:json][timeout:20];(node(around:1500,${lat},${lon})[highway=bus_stop];node(around:3000,${lat},${lon})[railway=station];);out body 60;`;
+  try {
+    const data = await overpass(query);
+    if (points.from?.lat !== lat) return;
+    const here = L.latLng(lat, lon);
+    const found = data.elements.filter(e => e.tags.name)
+      .map(e => ({ name:e.tags.name,
+        type:e.tags.railway ? (e.tags.station === "subway" ? "Metro" : "Rail") : "Bus",
+        m:here.distanceTo([e.lat, e.lon]) }))
+      .sort((x, y) => x.m - y.m).slice(0, 8);
+    if (found.length) $("stops").replaceChildren(...found.map(s => row(`${s.type}: ${s.name} (${Math.round(s.m)} m)`)));
+  } catch (e) {
+    // keep the built-in list
+  }
+}
+</script>
+</body>
+</html>
