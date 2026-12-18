@@ -3,49 +3,148 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transportation</title>
+<title>Transportation – Plan a trip anywhere in India</title>
+<meta name="description" content="Compare bus, auto, cab and bike taxi fares, find buses, trains and famous spots on your way, anywhere in India.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-  :root { color-scheme: light dark; --bg:#eef6f4; --card:#fff; --text:#12302b; --accent:#0f766e; --on:#fff; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#0d1716; --card:#162523; --text:#e3f2ef; --accent:#5eead4; --on:#06211d; }
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }
-  main { max-width:640px; margin:auto; padding:16px; }
-  h1 { color:var(--accent); margin:4px 0; }
-  section { background:var(--card); border-radius:14px; padding:14px; margin:12px 0; }
-  input, button { width:100%; padding:11px; margin:4px 0; font:inherit; border-radius:8px; border:1px solid #8886; }
-  button { background:var(--accent); color:var(--on); cursor:pointer; border:0; }
-  button.pick { background:transparent; color:var(--text); border:1px solid #8886; text-align:left; }
-  #map { height:320px; border-radius:14px; }
-  .row { display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid #8884; }
-  a { color:var(--accent); }
+:root{--bg:#eef6f4;--card:#fff;--text:#12302b;--muted:#5b716c;--accent:#0f766e;--on:#fff;--line:#8883;--soft:#0f766e14;--shadow:0 2px 14px #0f2a2614}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1716;--card:#162523;--text:#e3f2ef;--muted:#9bb5b0;--accent:#5eead4;--on:#06211d;--soft:#5eead41a;--shadow:none}}
+:root[data-theme=dark]{--bg:#0d1716;--card:#162523;--text:#e3f2ef;--muted:#9bb5b0;--accent:#5eead4;--on:#06211d;--soft:#5eead41a;--shadow:none}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{position:sticky;top:0;z-index:1000;background:var(--card);border-bottom:1px solid var(--line);box-shadow:var(--shadow)}
+.bar{max-width:1100px;margin:auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
+.brand{font-weight:800;font-size:1.2rem;color:var(--accent);flex:1}
+nav a{margin-left:14px;text-decoration:none;font-size:.9rem}
+.hero{max-width:1100px;margin:auto;padding:22px 16px 4px}
+.hero h1{margin:0;font-size:clamp(1.6rem,4vw,2.3rem);color:var(--accent)}
+.hero p{margin:6px 0 0;color:var(--muted)}
+.layout{max-width:1100px;margin:auto;padding:8px 16px 24px;display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:900px){.layout{grid-template-columns:minmax(380px,460px) 1fr;align-items:start}.sticky{position:sticky;top:70px}}
+section,.card{background:var(--card);border-radius:14px;padding:14px;margin:0 0 12px;box-shadow:var(--shadow)}
+h2{margin:0 0 8px;font-size:1.05rem;display:flex;align-items:center;gap:6px}
+input,button{font:inherit;border-radius:10px;border:1px solid var(--line);padding:11px}
+input{width:100%;background:transparent;color:inherit}
+input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{cursor:pointer}
+.primary{width:100%;background:var(--accent);color:var(--on);border:0;font-weight:700;margin-top:6px}
+.primary:hover{filter:brightness(1.08)}
+.ghost{background:transparent;color:var(--text)}
+.ghost:hover{background:var(--soft)}
+button.pick{display:block;width:100%;background:transparent;color:var(--text);text-align:left;margin:4px 0}
+button.pick:hover{background:var(--soft)}
+.field{position:relative;margin:6px 0}
+.field input{padding-left:38px;padding-right:38px}
+.field .ico{position:absolute;left:12px;top:11px;pointer-events:none}
+.field .x{position:absolute;right:4px;top:4px;border:0;background:none;padding:7px 10px;color:var(--muted)}
+.swaprow{display:flex;gap:8px}.swaprow button{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border-radius:99px;padding:5px 12px;font-size:.82rem;background:var(--soft);color:var(--text);border:0}
+.chip:hover{background:var(--accent);color:var(--on)}
+.label{font-size:.78rem;color:var(--muted);margin-top:8px}
+#status{min-height:1.3em;margin-top:6px;font-size:.9rem;color:var(--muted)}
+#status.busy::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;border:2px solid var(--accent);border-top-color:transparent;border-radius:50%;vertical-align:-2px;animation:s .8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+#map{height:340px;border-radius:14px;box-shadow:var(--shadow)}
+@media(min-width:900px){#map{height:calc(100vh - 100px);min-height:420px}}
+.row{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.summary{display:flex;gap:8px;margin-bottom:10px}
+.summary div{flex:1;background:var(--soft);border-radius:10px;padding:8px;text-align:center}
+.summary b{display:block;font-size:1.15rem;color:var(--accent)}
+.summary small{color:var(--muted)}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.seg button{border-radius:8px;padding:5px 12px;font-size:.82rem}
+.seg button.on{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.opt{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.opt:last-child{border:0}.opt .n{flex:1}.opt .e{font-size:1.4rem}
+.tag{font-size:.7rem;background:var(--accent);color:var(--on);border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:1px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions>*{flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px;border:1px solid var(--line);color:var(--text);background:transparent;font-size:.9rem}
+.actions>*:hover{background:var(--soft)}
+.pax{width:70px;padding:5px 8px}
+a{color:var(--accent)}
+footer{max-width:1100px;margin:auto;padding:0 16px 30px;color:var(--muted);font-size:.8rem}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:.25s;z-index:2000}
+#toast.show{opacity:1}
+.opt{cursor:pointer}.opt.sel{outline:2px solid var(--accent);outline-offset:-2px;border-radius:10px;padding-left:8px;padding-right:8px}
+a.opt{cursor:pointer}a.opt:hover{background:var(--soft)}
+.note{font-size:.8rem;color:var(--muted);margin:6px 0 0}
+.leg{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.leg small{color:var(--muted);display:block}
+.total{display:flex;justify-content:space-between;padding:10px 0 2px;font-weight:700;color:var(--accent)}
+.say{background:var(--soft);border-radius:10px;padding:10px;margin-bottom:8px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<main>
-  <h1>Transportation</h1>
-  <small>Plan a trip anywhere in Bengaluru.</small>
+<header><div class="bar">
+  <span class="brand">🚌 Transportation</span>
+  <nav><a href="#planner">Plan</a><a href="#results">Results</a><a href="#about">About</a></nav>
+  <button class="ghost" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">🌓</button>
+</div></header>
 
-  <section>
-    <input id="from" placeholder="Start: area, street or landmark" aria-label="Start">
+<div class="hero">
+  <h1>Plan a trip anywhere in India.</h1>
+  <p>From a city auto ride to a cross-country journey: compare fares and times, find buses, and discover famous spots on the way.</p>
+</div>
+
+<div class="layout">
+<div>
+  <section id="planner">
+    <h2>📍 Where to?</h2>
+    <div class="field"><span class="ico">🟢</span>
+      <input id="from" placeholder="Start: city, area or landmark" aria-label="Start" autocomplete="off">
+      <button class="x" data-clear="from" aria-label="Clear start" hidden>✕</button></div>
     <div id="fromList"></div>
-    <button id="locate">Use my location as start</button>
-    <input id="to" placeholder="Destination" aria-label="Destination">
+    <div class="field"><span class="ico">🔴</span>
+      <input id="to" placeholder="Destination: city, area or landmark" aria-label="Destination" autocomplete="off">
+      <button class="x" data-clear="to" aria-label="Clear destination" hidden>✕</button></div>
     <div id="toList"></div>
-    <button id="plan">Plan trip</button>
+    <div class="swaprow">
+      <button id="locate" class="ghost">📡 Use my location as start</button>
+      <button id="swap" class="ghost" title="Swap start and destination">⇅ Swap</button>
+    </div>
+    <div class="label">Popular destinations across India</div>
+    <div class="chips" id="chips"></div>
+    <button id="plan" class="primary">Plan trip</button>
     <div id="status" aria-live="polite"></div>
+    <div id="recentBox" hidden><div class="label">Recent trips</div><div id="recent"></div></div>
   </section>
 
-  <div id="map"></div>
-  <section><h2>Travel options</h2><div id="options">Plan a trip to see options.</div></section>
-  <section><h2>Direct buses on this trip</h2><div id="buses">Plan a trip to see buses.</div><p><a id="gmaps" target="_blank" rel="noopener" hidden>See bus numbers and timings in Google Maps</a></p></section>
-  <section><h2>Famous spots on the way</h2><div id="spots">Plan a trip to see places.</div></section>
-  <section><h2>Stops near your start</h2><div id="stops">Choose a start point.</div></section>
-  <small>Fares and times are estimates without live traffic. Bus routes come from OpenStreetMap and may be incomplete. Check the operator app before travelling.</small>
-</main>
+  <div id="results">
+  <section>
+    <h2>💰 Travel options</h2>
+    <div id="summary" class="summary" hidden></div>
+    <div id="optTools" class="tools" hidden>
+      <span class="seg"><button data-sort="fare" class="on">Cheapest first</button> <button data-sort="min">Fastest first</button></span>
+      <label>👥 <input id="pax" class="pax" type="number" min="1" max="12" value="1" aria-label="Passengers"></label>
+    </div>
+    <div id="options">Plan a trip to see options.</div>
+    <p class="note" id="optNote" hidden>Tap a travel option to see its full cost along your route.</p>
+  </section>
+  <section><h2>🧮 Trip cost along your route</h2><div id="cost">Plan a trip to see what the journey will cost.</div></section>
+  <section><h2>🚌 Buses on this trip</h2><div id="buses">Plan a trip to see buses.</div>
+    <div class="actions" style="margin-top:8px"><a id="gmaps" target="_blank" rel="noopener" hidden>See bus numbers and timings in Google Maps</a></div></section>
+  <section><h2>🏛️ Famous spots on the way</h2><div id="spots">Plan a trip to see places.</div></section>
+  <section><h2>🏨 Where to stay at your destination</h2>
+    <div id="stayTabs" class="seg tools" hidden><button data-tier="all" class="on">All</button><button data-tier="budget">Budget</button><button data-tier="mid">Mid-range</button><button data-tier="premium">Premium</button></div>
+    <div id="stay">Plan a trip to see places to stay.</div>
+    <p class="note" id="stayNote" hidden>Nightly rates are typical for each type of stay, not live prices. Check the booking site for today's rates.</p>
+    <div class="actions" id="stayLinks" style="margin-top:8px" hidden><a id="stayMaps" target="_blank" rel="noopener">🗺️ Hotels in Google Maps</a><a id="stayBook" target="_blank" rel="noopener">🛏️ Search Booking.com</a></div></section>
+  <section><h2>🚏 Stops near your start</h2><div id="stops">Choose a start point.</div></section>
+  <section id="shareBox" hidden><div class="actions"><button id="share" class="ghost">🔗 Share this trip</button></div></section>
+  </div>
+</div>
+
+<div class="sticky"><div id="map" role="region" aria-label="Map"></div></div>
+</div>
+
+<footer id="about">
+  <p><b>About:</b> Free trip helper for India built with OpenStreetMap, OSRM and Photon. Fares and times are estimates without live traffic. Bus routes come from OpenStreetMap and may be incomplete, especially for intercity and smaller towns. Fares are estimates from typical Indian rates (state buses, IRCTC class averages, outstation taxis, tolls), not live ticket prices. Stay rates are typical for each type of property. Check the operator app before travelling.</p>
+</footer>
+<div id="toast" role="status"></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -53,13 +152,23 @@ const points = { from:null, to:null };
 const markers = {};
 let line;
 let trip = 0; // ignores late replies from an older trip
+let last = null; // last planned trip, for re-sorting options
+let sortBy = "fare";
 
-const map = L.map("map").setView([12.9716, 77.5946], 11);
+const map = L.map("map").setView([22.5, 79], 5);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
   { attribution:"© OpenStreetMap contributors" }).addTo(map);
 const spotLayer = L.layerGroup().addTo(map);
 
-const say = text => $("status").textContent = text;
+const fmt = m => m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`;
+const rupee = v => "₹" + Math.round(v).toLocaleString("en-IN");
+const inIndia = (lat, lon) => lat >= 6.4 && lat <= 37.3 && lon >= 68 && lon <= 97.6;
+const say = (text, busy) => { $("status").textContent = text; $("status").className = busy ? "busy" : ""; };
+const toast = t => { const e = $("toast"); e.textContent = t; e.className = "show"; setTimeout(() => e.className = "", 2200); };
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
 
 async function getJSON(url, options) {
   const r = await fetch(url, options);
@@ -99,37 +208,57 @@ function row(text, onclick) {
   return el;
 }
 
-// Search places inside Bengaluru only (Photon, OpenStreetMap data)
+// Search places anywhere in India (Photon, OpenStreetMap data)
 async function search(key) {
   const q = $(key).value.trim();
   if (q.length < 3) return;
-  const data = await getJSON("https://photon.komoot.io/api/?limit=5&bbox=77.30,12.75,77.85,13.20&q=" + encodeURIComponent(q));
+  const c = map.getCenter();
+  const bias = map.getZoom() >= 9 ? `&lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}` : "";
+  const data = await getJSON("https://photon.komoot.io/api/?limit=7&lang=en&bbox=68,6.4,97.6,37.3" + bias + "&q=" + encodeURIComponent(q));
   const list = $(key + "List");
   list.replaceChildren();
-  if (!data.features.length) list.textContent = "No place found. Try another name.";
-  data.features.forEach(f => {
+  const feats = data.features.filter(f => !f.properties.countrycode || f.properties.countrycode === "IN");
+  if (!feats.length) list.textContent = "No place found. Try another name.";
+  feats.forEach(f => {
     const p = f.properties;
-    const name = [p.name, p.street, p.district, p.postcode].filter(Boolean).join(", ");
-    list.append(row(name, () => choose(key, f.geometry.coordinates[1], f.geometry.coordinates[0], name)));
+    const name = [...new Set([p.name, p.street, p.district || p.city, p.state].filter(Boolean))].join(", ");
+    list.append(row("📍 " + name, () => choose(key, f.geometry.coordinates[1], f.geometry.coordinates[0], name)));
   });
 }
 
 function choose(key, lat, lon, name) {
-  points[key] = { lat, lon };
+  points[key] = { lat, lon, name };
   $(key).value = name;
   $(key + "List").replaceChildren();
+  document.querySelector(`[data-clear=${key}]`).hidden = false;
   if (markers[key]) markers[key].remove();
   markers[key] = L.marker([lat, lon]).addTo(map);
-  map.setView([lat, lon], 14);
+  map.setView([lat, lon], 13);
   clearRoute();
   if (key === "from") nearby(lat, lon);
 }
 
+function reset(key) {
+  points[key] = null;
+  $(key).value = "";
+  $(key + "List").replaceChildren();
+  document.querySelector(`[data-clear=${key}]`).hidden = true;
+  if (markers[key]) { markers[key].remove(); delete markers[key]; }
+  clearRoute();
+}
+
 function clearRoute() {
   trip++;
+  last = null;
   if (line) line.remove();
   spotLayer.clearLayers();
   $("gmaps").hidden = true;
+  $("summary").hidden = true;
+  $("optTools").hidden = true;
+  $("shareBox").hidden = true;
+  $("optNote").hidden = $("stayTabs").hidden = $("stayLinks").hidden = $("stayNote").hidden = true;
+  $("cost").textContent = "Plan a trip to see what the journey will cost.";
+  $("stay").textContent = "Plan a trip to see places to stay.";
   $("options").textContent = "Press Plan trip to see options.";
   $("buses").textContent = "Plan a trip to see buses.";
   $("spots").textContent = "Plan a trip to see places.";
@@ -140,21 +269,32 @@ function clearRoute() {
   let timer;
   $(key).oninput = () => {
     points[key] = null;
+    document.querySelector(`[data-clear=${key}]`).hidden = !$(key).value;
     clearRoute();
     clearTimeout(timer);
     timer = setTimeout(() => search(key).catch(() => say("Search failed. Check your internet.")), 600);
   };
+  $(key).onkeydown = e => { if (e.key === "Enter") { clearTimeout(timer); if (points.from && points.to) $("plan").click(); else search(key).catch(() => say("Search failed. Check your internet.")); } };
 });
+document.querySelectorAll("[data-clear]").forEach(b => b.onclick = () => { reset(b.dataset.clear); $(b.dataset.clear).focus(); });
+
+$("swap").onclick = () => {
+  const a = points.from, b = points.to, av = $("from").value, bv = $("to").value;
+  reset("from"); reset("to");
+  if (b) choose("from", b.lat, b.lon, b.name); else $("from").value = bv;
+  if (a) choose("to", a.lat, a.lon, a.name); else $("to").value = av;
+  ["from", "to"].forEach(k => document.querySelector(`[data-clear=${k}]`).hidden = !$(k).value);
+};
 
 $("locate").onclick = () => {
   if (!window.isSecureContext) return say("Location needs an https link.");
   if (!navigator.geolocation) return say("Location is not supported.");
-  say("Getting your location...");
+  say("Getting your location...", true);
   navigator.geolocation.getCurrentPosition(
     p => {
       const { latitude, longitude } = p.coords;
-      if (latitude < 12.75 || latitude > 13.20 || longitude < 77.30 || longitude > 77.85)
-        return say("You appear to be outside Bengaluru. Type a start point.");
+      if (!inIndia(latitude, longitude))
+        return say("You appear to be outside India. Type a start point.");
       say("");
       choose("from", latitude, longitude, "My location");
     },
@@ -169,7 +309,7 @@ $("plan").onclick = async () => {
   if (!a || !b) return say("Pick both places from the suggestions.");
   clearRoute();
   const id = trip;
-  say("Finding route...");
+  say("Finding route...", true);
   try {
     let route, rough = false;
     try {
@@ -187,12 +327,20 @@ $("plan").onclick = async () => {
     const km = route.distance / 1000;
     line = L.geoJSON(route.geometry, { style:{ weight:5, color:"#0f766e" } }).addTo(map);
     map.fitBounds(line.getBounds(), { padding:[20, 20] });
-    showOptions(km, route.duration / 60);
+    const { S, cum } = sampleRoute(route.geometry.coordinates, route.distance);
+    last = { km, driveMin:route.duration / 60, rough, S, cum, via:[], modes:[], sel:null };
+    showOptions();
     say(rough ? `About ${km.toFixed(1)} km (rough estimate, route server busy)` : `${km.toFixed(1)} km by road`);
     $("gmaps").href = `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=transit`;
     $("gmaps").hidden = false;
+    $("shareBox").hidden = false;
+    saveRecent(a, b);
+    history.replaceState(null, "", `?f=${a.lat.toFixed(5)},${a.lon.toFixed(5)}&fn=${encodeURIComponent(a.name)}&t=${b.lat.toFixed(5)},${b.lon.toFixed(5)}&tn=${encodeURIComponent(b.name)}`);
     buses(a, b, id);
-    famousSpots(route.geometry.coordinates);
+    famousSpots(km, id);
+    findVia(id).catch(() => {});
+    stays(b, id);
+    if (innerWidth < 900) $("results").scrollIntoView({ behavior:"smooth" });
   } catch (e) {
     say("Could not find a route. Please try again.");
   }
@@ -201,10 +349,11 @@ $("plan").onclick = async () => {
 // Bus routes that stop near both the start and the destination
 async function buses(a, b, id) {
   const stands = MAJOR.filter(s => s.type === "Bus");
-  const basic = note => $("buses").replaceChildren(
-    row(`Board near: ${stopText(nearest(a, stands)[0])}`),
-    row(`Get down near: ${stopText(nearest(b, stands)[0])}`),
-    row(note));
+  const basic = note => {
+    const s1 = nearest(a, stands)[0], s2 = nearest(b, stands)[0];
+    $("buses").replaceChildren(...[s1.m < 25000 && row(`Board near: ${stopText(s1)}`),
+      s2.m < 25000 && row(`Get down near: ${stopText(s2)}`), row(note)].filter(Boolean));
+  };
   basic("Looking for live route numbers...");
   const near = p => `node(around:700,${p.lat},${p.lon})[highway=bus_stop]->.s;
     node(around:700,${p.lat},${p.lon})[public_transport=platform]->.p;
@@ -220,14 +369,13 @@ async function buses(a, b, id) {
       if (ref && !found.has(ref))
         found.set(ref, t.from && t.to ? `${ref}: ${t.from} to ${t.to}` : ref);
     });
-    if (found.size) $("buses").replaceChildren(...[...found.values()].map(text => row(text)));
-    else basic("No direct route number found. Use the Google Maps link below.");
+    if (found.size) $("buses").replaceChildren(...[...found.values()].map(text => row("🚌 " + text)));
+    else basic("No direct route number found. For intercity trips, check redBus or the state transport app, or use the Google Maps link below.");
   } catch (e) {
     if (id === trip) basic("Route numbers unavailable. Use the Google Maps link below.");
   }
 }
 
-// Major stops (approximate positions), shown when live data is missing
 const MAJOR = [
   ...[["Majestic",12.9757,77.5728],["Cubbon Park",12.9810,77.5975],["MG Road",12.9755,77.6068],
     ["Trinity",12.9730,77.6170],["Indiranagar",12.9783,77.6386],["Baiyappanahalli",12.9907,77.6525],
@@ -250,6 +398,7 @@ const nearest = (p, list) => list
   .map(s => ({ ...s, m:map.distance([p.lat, p.lon], [s.lat, s.lon]) }))
   .sort((x, y) => x.m - y.m);
 
+const ICON = { Metro:"🚇", Bus:"🚌", Rail:"🚆" };
 const stopText = s => `${s.type}: ${s.name} (${(s.m / 1000).toFixed(1)} km away)`;
 
 // Famous Bengaluru places (approximate positions), built in so they always load
@@ -268,51 +417,245 @@ const PLACES = [
   ["Bannerghatta Biological Park",12.8003,77.5770]
 ];
 
-function famousSpots(coords) {
-  const found = PLACES.map(([name, lat, lon]) => {
-    let d = Infinity, i = 0;
-    coords.forEach(([x, y], k) => {
-      const m = map.distance([lat, lon], [y, x]);
-      if (m < d) { d = m; i = k; }
-    });
-    return { name, lat, lon, d, i };
-  });
-  let shown = found.filter(s => s.d <= 2000).sort((x, y) => x.i - y.i);
-  // nothing close: suggest the nearest ones as a detour
-  if (!shown.length) shown = found.sort((x, y) => x.d - y.d).slice(0, 5);
+// Famous spots along the WHOLE route: the route is split into stretches of about
+// 150 km (max 10), each stretch is searched on its own, and the best spots of each
+// stretch are listed in the order you pass them.
+function famousSpots(km, id) {
+  const { S, cum } = last;
+  const total = km * 1000;
+  const n = Math.min(10, Math.max(1, Math.ceil(km / 150)));
+  const per = n === 1 ? 8 : n <= 4 ? 3 : 2; // spots kept per stretch
+  const pool = new Map();
+  let done = 0;
 
-  $("spots").replaceChildren(...shown.map(s => {
-    const text = `${s.name} (${(s.d / 1000).toFixed(1)} km from route)`;
-    const pin = L.circleMarker([s.lat, s.lon], { radius:7, color:"#b45309", fillOpacity:0.8 })
-      .bindPopup(s.name).addTo(spotLayer);
-    return row(text, () => {
-      map.setView([s.lat, s.lon], 15);
-      pin.openPopup();
-      $("map").scrollIntoView({ behavior:"smooth" });
+  const measure = (name, lat, lon, wiki) => {
+    let d = Infinity, i = 0;
+    S.forEach(([x, y], k) => { const m = map.distance([lat, lon], [y, x]); if (m < d) { d = m; i = k; } });
+    return { name, lat, lon, d, i, m:cum[i], wiki };
+  };
+  const add = s => {
+    const key = s.name.toLowerCase();
+    if (s.d <= 5000 && !pool.has(key)) pool.set(key, s);
+  };
+
+  const draw = () => {
+    if (id !== trip) return;
+    const bins = Array.from({ length:n }, () => []);
+    pool.forEach(s => bins[Math.min(n - 1, Math.floor(s.m / total * n))].push(s));
+    const list = bins
+      .flatMap(b => b.sort((x, y) => (Number(y.wiki) - Number(x.wiki)) || x.d - y.d).slice(0, per))
+      .sort((x, y) => x.m - y.m);
+    spotLayer.clearLayers();
+    const rows = list.map(s => {
+      const pin = L.circleMarker([s.lat, s.lon], { radius:7, color:"#b45309", fillOpacity:0.8 })
+        .bindPopup(s.name).addTo(spotLayer);
+      const from = s.m < 1000 ? "at the start" : `${Math.round(s.m / 1000)} km from start`;
+      return row(`⭐ ${s.name} · ${from} (${(s.d / 1000).toFixed(1)} km off route)`, () => {
+        map.setView([s.lat, s.lon], 15);
+        pin.openPopup();
+        $("map").scrollIntoView({ behavior:"smooth", block:"center" });
+      });
     });
-  }));
+    if (done < n) rows.unshift(row(`Searching along the route... (${done} of ${n} stretches done)`));
+    else if (!rows.length) rows.push(row("No famous spots found along this route."));
+    $("spots").replaceChildren(...rows);
+  };
+
+  // built-in Bengaluru landmarks, shown instantly when the route passes them
+  PLACES.forEach(([nm, la, lo]) => {
+    const s = measure(nm, la, lo, true);
+    if (s.d <= 2000) add(s);
+  });
+  draw();
+
+  // one search per stretch, results appear as each stretch finishes
+  (async () => {
+    for (let k = 0; k < n; k++) {
+      if (id !== trip) return;
+      const lo = total * k / n, hi = total * (k + 1) / n;
+      const idx = [];
+      S.forEach((_, j) => { if (cum[j] >= lo && cum[j] <= hi) idx.push(j); });
+      if (idx.length) {
+        const want = Math.min(25, Math.max(2, Math.ceil((hi - lo) / 6000)));
+        const step = Math.max(1, Math.floor(idx.length / want));
+        const pts = idx.filter((_, j) => j % step === 0).map(j => `${S[j][1].toFixed(4)},${S[j][0].toFixed(4)}`).join(",");
+        const area = `around:4000,${pts}`;
+        const query = `[out:json][timeout:25];(nwr(${area})[tourism~"^(attraction|museum|viewpoint|zoo|theme_park)$"][name][wikidata];nwr(${area})[historic~"^(monument|fort|castle|palace|temple|archaeological_site)$"][name][wikidata];);out center 60;`;
+        try {
+          const data = await overpass(query);
+          if (id !== trip) return;
+          data.elements.forEach(e => {
+            const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon, t = e.tags || {};
+            const name = t["name:en"] || t.name;
+            if (lat == null || !name) return;
+            add(measure(name, lat, lon, !!t.wikipedia));
+          });
+        } catch (e) {} // a failed stretch just shows fewer spots
+      }
+      done++;
+      draw();
+    }
+  })();
 }
 
-// Sample rates. time = factor applied to driving time
-function showOptions(km, driveMin) {
-  const options = [
-    { name:"Bus",       fare:6 + 2 * km,   min:driveMin * 1.8 + 10 },
-    { name:"Bike taxi", fare:20 + 8 * km,  min:driveMin + 5 },
-    { name:"Auto",      fare:36 + 18 * Math.max(0, km - 2), min:driveMin * 1.3 + 5 },
-    { name:"Cab",       fare:80 + 22 * km, min:driveMin * 1.3 + 8 }
+// Estimated rates. Local trips (up to 40 km) use city modes; longer trips use intercity modes.
+// Intercity: state bus about Rs 1.4/km, AC/sleeper bus about Rs 2.8/km, train Sleeper about Rs 0.6/km,
+// train 3AC about Rs 1.55/km (plus reservation), outstation cab about Rs 12/km plus about Rs 1.3/km tolls.
+function showOptions() {
+  if (!last) return;
+  const { km, driveMin } = last, n = Math.max(1, Math.min(12, +$("pax").value || 1));
+  const far = km > 40;
+  const options = far ? [
+    { id:"bus", e:"🚌", name:"Bus (ordinary / express)", fare:(1.4 * km + 10) * n, min:driveMin * 1.5 + 20, note:"per person · state transport average" },
+    { id:"busac", e:"🚌", name:"Bus (AC / sleeper)", fare:(2.8 * km + 20) * n, min:driveMin * 1.4 + 20, note:"per person · private AC / sleeper average" },
+    { id:"trainsl", e:"🚆", name:"Train (Sleeper)", fare:(0.6 * km + 40) * n, min:km / 55 * 60 + 40, note:"per person · mail/express average, if a train runs" },
+    { id:"train3a", e:"🚆", name:"Train (3rd AC)", fare:(1.55 * km + 90) * n, min:km / 55 * 60 + 40, note:"per person · mail/express average, if a train runs" },
+    { id:"cab", e:"🚕", name:"Outstation cab", fare:Math.max(13.3 * km, 1500) * Math.ceil(n / 4), min:driveMin * 1.15 + 10, note:"up to 4 people · includes estimated tolls" }
+  ] : [
+    { id:"bus", e:"🚌", name:"Bus",       fare:(6 + 2 * km) * n,  min:driveMin * 1.8 + 10, note:"per person" },
+    { id:"bike", e:"🏍️", name:"Bike taxi", fare:(20 + 8 * km) * n, min:driveMin + 5, note:"per person" },
+    { id:"auto", e:"🛺", name:"Auto",      fare:(36 + 18 * Math.max(0, km - 2)) * Math.ceil(n / 3), min:driveMin * 1.3 + 5, note:"up to 3 people" },
+    { id:"cab", e:"🚕", name:"Cab",       fare:(80 + 22 * km) * Math.ceil(n / 4), min:driveMin * 1.3 + 8, note:"up to 4 people" }
   ];
-  if (km <= 3) options.push({ name:"Walk", fare:0, min:km * 12 });
+  if (km <= 3) options.push({ id:"walk", e:"🚶", name:"Walk", fare:0, min:km * 12, note:"free" });
+  if (km >= 500) options.push({ id:"flight", e:"✈️", name:"Flight", fare:(2500 + 3 * km) * n, min:km / 700 * 60 + 170, note:"per person · includes airport time" });
   const fastest = Math.min(...options.map(o => o.min));
   const cheapest = Math.min(...options.map(o => o.fare));
-  $("options").innerHTML = options.sort((x, y) => x.fare - y.fare).map(o => {
-    const tag = (o.fare === cheapest ? " · Cheapest" : "") + (o.min === fastest ? " · Fastest" : "");
-    return `<div class="row"><span>${o.name}${tag}</span><b>₹${Math.round(o.fare)} · ${Math.round(o.min)} min</b></div>`;
-  }).join("");
+  last.modes = options;
+  if (!options.some(o => o.id === last.sel)) last.sel = options.find(o => o.fare === cheapest).id;
+  $("summary").innerHTML = `<div><b>${km < 100 ? km.toFixed(1) : Math.round(km)} km</b><small>Distance</small></div><div><b>${fmt(fastest)}</b><small>Fastest</small></div><div><b>${rupee(cheapest)}</b><small>Cheapest</small></div>`;
+  $("summary").hidden = $("optTools").hidden = $("optNote").hidden = false;
+  $("options").innerHTML = [...options].sort((x, y) => x[sortBy] - y[sortBy]).map(o => {
+    const tag = (o.fare === cheapest ? '<span class="tag">Cheapest</span>' : "") + (o.min === fastest ? '<span class="tag">Fastest</span>' : "");
+    return `<div class="opt${o.id === last.sel ? " sel" : ""}" data-id="${o.id}"><span class="e">${o.e}</span><span class="n">${o.name}${tag}<br><small style="color:var(--muted)">${o.note}</small></span><b>${rupee(o.fare)} · ${fmt(o.min)}</b></div>`;
+  }).join("") + (far ? `<div class="actions" style="margin-top:10px"><a href="https://www.irctc.co.in/" target="_blank" rel="noopener">🚆 IRCTC trains</a><a href="https://www.redbus.in/" target="_blank" rel="noopener">🚌 redBus</a></div>` : "");
+  document.querySelectorAll("#options .opt").forEach(el => el.onclick = () => { last.sel = el.dataset.id; showOptions(); });
+  renderCost();
 }
+
+// Cost split into legs between the major cities on the way
+function renderCost() {
+  if (!last || !points.from || !points.to) return;
+  const m = last.modes.find(o => o.id === last.sel) || last.modes[0];
+  const n = Math.max(1, Math.min(12, +$("pax").value || 1));
+  const via = m.id === "flight" ? [] : last.via;
+  const nm = p => p.name.split(",")[0];
+  const names = [nm(points.from), ...via.map(v => v.name), nm(points.to)];
+  const cuts = [0, ...via.map(v => v.m / 1000), last.km];
+  const legs = names.slice(0, -1).map((from, i) => {
+    const km = cuts[i + 1] - cuts[i], share = km / last.km;
+    return { from, to:names[i + 1], km, fare:m.fare * share, min:m.min * share };
+  });
+  const meals = m.min >= 300 ? Math.floor(m.min / 300) * 150 * n : 0;
+  const total = m.fare + meals;
+  $("cost").innerHTML =
+    `<div class="say">If you go from <b>${nm(points.from)}</b> to <b>${nm(points.to)}</b>${via.length ? " via " + via.map(v => v.name).join(", ") : ""} by <b>${m.name}</b>, expect to spend about <b>${rupee(total)}</b> on travel for ${n} ${n > 1 ? "travellers" : "traveller"}.</div>` +
+    legs.map(l => `<div class="leg"><span>${l.from} → ${l.to}<small>${l.km < 100 ? l.km.toFixed(1) : Math.round(l.km)} km · ${fmt(l.min)}</small></span><b>${rupee(l.fare)}</b></div>`).join("") +
+    (meals ? `<div class="leg"><span>Food on the way<small>about ${meals / 150 / n} meal${meals / 150 / n > 1 ? "s" : ""} at ₹150 per person</small></span><b>${rupee(meals)}</b></div>` : "") +
+    `<div class="total"><span>Total travel expense</span><span>${rupee(total)}</span></div>` +
+    `<p class="note">Estimate from typical Indian rates for ${m.name.toLowerCase()}${m.id === "cab" && last.km > 40 ? " (includes estimated tolls)" : ""}. Each leg is its share of the full fare by distance. Real prices vary by operator, date and class; check IRCTC or redBus before booking.</p>`;
+}
+
+// Sample the route and measure the distance along it
+function sampleRoute(coords, meters) {
+  const step = Math.max(1, Math.floor(coords.length / 300));
+  const S = coords.filter((_, i) => i % step === 0 || i === coords.length - 1);
+  const cum = [0];
+  for (let i = 1; i < S.length; i++) cum.push(cum[i - 1] + map.distance([S[i - 1][1], S[i - 1][0]], [S[i][1], S[i][0]]));
+  const f = cum[cum.length - 1] ? meters / cum[cum.length - 1] : 1;
+  return { S, cum:cum.map(c => c * f) };
+}
+
+// Find the major cities and towns the route passes through
+async function findVia(id) {
+  const { km, S, cum } = last;
+  const k = Math.min(5, Math.floor(km / 120));
+  if (k < 1) return;
+  const gap = km * 1000 / (k + 1), R = Math.min(60000, Math.round(gap / 2));
+  const targets = Array.from({ length:k }, (_, i) => {
+    const j = cum.findIndex(c => c >= gap * (i + 1));
+    return S[j < 0 ? S.length - 1 : j];
+  });
+  const block = ([x, y]) => `node(around:${R},${y.toFixed(4)},${x.toFixed(4)})[place~"^(city|town)$"][name];`;
+  const data = await overpass(`[out:json][timeout:25];(${targets.map(block).join("")});out body 150;`);
+  if (id !== trip) return;
+  const cand = data.elements.map(e => {
+    let d = Infinity, i = 0;
+    S.forEach(([x, y], j) => { const m = map.distance([e.lat, e.lon], [y, x]); if (m < d) { d = m; i = j; } });
+    return { name:e.tags["name:en"] || e.tags.name, city:e.tags.place === "city" ? 0 : 1,
+      pop:+e.tags.population || 0, d, m:cum[i] };
+  }).filter(c => c.d <= 15000 && c.m > 25000 && c.m < km * 1000 - 25000);
+  const via = [];
+  for (let i = 0; i < k; i++) {
+    const t = gap * (i + 1);
+    const best = cand.filter(c => Math.abs(c.m - t) <= gap / 2 && !via.some(v => v.name === c.name))
+      .sort((x, y) => x.city - y.city || y.pop - x.pop || x.d - y.d)[0];
+    if (best) via.push(best);
+  }
+  last.via = via.sort((x, y) => x.m - y.m);
+  renderCost();
+}
+
+// Places to stay at the destination (OpenStreetMap), with typical nightly rates
+let stayData = [], stayTier = "all";
+const KIND = { hotel:"Hotel", guest_house:"Guest house", hostel:"Hostel", motel:"Motel", resort:"Resort", apartment:"Apartment" };
+const RATE = { budget:"₹500–1,500", mid:"₹1,500–3,500", premium:"₹4,000+" };
+async function stays(b, id) {
+  $("stay").textContent = "Looking for places to stay...";
+  $("stayLinks").hidden = $("stayNote").hidden = false;
+  $("stayMaps").href = `https://www.google.com/maps/search/hotels/@${b.lat},${b.lon},15z`;
+  $("stayBook").href = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(b.name.split(",")[0])}`;
+  try {
+    const data = await overpass(`[out:json][timeout:25];nwr(around:4000,${b.lat},${b.lon})[tourism~"^(hotel|guest_house|hostel|motel|resort|apartment)$"][name];out center 80;`);
+    if (id !== trip) return;
+    const here = L.latLng(b.lat, b.lon), seen = new Set();
+    stayData = data.elements.map(e => {
+      const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon, t = e.tags;
+      if (lat == null) return null;
+      const kind = t.tourism, stars = parseFloat(t.stars) || 0;
+      const tier = kind === "resort" || stars >= 4 ? "premium" : kind === "hotel" ? "mid" : "budget";
+      return { name:t["name:en"] || t.name, kind:KIND[kind], tier, rate:RATE[tier], lat, lon, d:here.distanceTo([lat, lon]) };
+    }).filter(x => x && !seen.has(x.name.toLowerCase()) && seen.add(x.name.toLowerCase())).sort((x, y) => x.d - y.d);
+    $("stayTabs").hidden = !stayData.length;
+    renderStays();
+  } catch (e) {
+    if (id === trip) $("stay").textContent = "Stay listings are unavailable right now. Use the links below.";
+  }
+}
+function renderStays() {
+  const list = stayData.filter(x => stayTier === "all" || x.tier === stayTier).slice(0, 10);
+  if (!list.length) return $("stay").replaceChildren(row(stayData.length ? "None in this price range nearby. Try All." : "No stays found in OpenStreetMap here. Use the links below."));
+  $("stay").replaceChildren(...list.map(x => {
+    const a = document.createElement("a");
+    a.className = "opt"; a.target = "_blank"; a.rel = "noopener";
+    a.style.cssText = "text-decoration:none;color:inherit";
+    a.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.name)}%20${x.lat},${x.lon}`;
+    const e = document.createElement("span"); e.className = "e"; e.textContent = "🏨";
+    const n = document.createElement("span"); n.className = "n"; n.textContent = x.name;
+    const sm = document.createElement("small"); sm.style.color = "var(--muted)";
+    sm.textContent = `${x.kind} · ${(x.d / 1000).toFixed(1)} km from destination`;
+    n.append(document.createElement("br"), sm);
+    const p = document.createElement("b"); p.textContent = x.rate;
+    a.append(e, n, p);
+    return a;
+  }));
+}
+document.querySelectorAll("[data-tier]").forEach(b => b.onclick = () => {
+  stayTier = b.dataset.tier;
+  document.querySelectorAll("[data-tier]").forEach(x => x.classList.toggle("on", x === b));
+  renderStays();
+});
+$("pax").oninput = showOptions;
+document.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => {
+  sortBy = b.dataset.sort;
+  document.querySelectorAll("[data-sort]").forEach(x => x.classList.toggle("on", x === b));
+  showOptions();
+});
 
 // Real bus and rail/metro stops from OpenStreetMap (Overpass)
 async function nearby(lat, lon) {
-  $("stops").replaceChildren(...nearest({ lat, lon }, MAJOR).slice(0, 6).map(s => row(stopText(s))));
+  const close = nearest({ lat, lon }, MAJOR).filter(s => s.m < 25000).slice(0, 6);
+  $("stops").replaceChildren(...(close.length ? close.map(s => row(`${ICON[s.type]} ${stopText(s)}`)) : [row("Looking for stops nearby...")]));
   const query = `[out:json][timeout:20];(node(around:1500,${lat},${lon})[highway=bus_stop];node(around:3000,${lat},${lon})[railway=station];);out body 60;`;
   try {
     const data = await overpass(query);
@@ -323,11 +666,63 @@ async function nearby(lat, lon) {
         type:e.tags.railway ? (e.tags.station === "subway" ? "Metro" : "Rail") : "Bus",
         m:here.distanceTo([e.lat, e.lon]) }))
       .sort((x, y) => x.m - y.m).slice(0, 8);
-    if (found.length) $("stops").replaceChildren(...found.map(s => row(`${s.type}: ${s.name} (${Math.round(s.m)} m)`)));
+    if (found.length) $("stops").replaceChildren(...found.map(s => row(`${ICON[s.type]} ${s.type}: ${s.name} (${Math.round(s.m)} m)`)));
+    else if (!close.length) $("stops").textContent = "No named stops found nearby. Try a busier spot or a railway station.";
   } catch (e) {
-    // keep the built-in list
+    if (!close.length) $("stops").textContent = "Stop data unavailable right now.";
   }
 }
+
+// ---- Extras: recent trips, popular chips, sharing, theme, shared links ----
+function saveRecent(a, b) {
+  const list = store.get("recent", []).filter(t => !(t.a.name === a.name && t.b.name === b.name));
+  list.unshift({ a, b });
+  store.set("recent", list.slice(0, 5));
+  renderRecent();
+}
+function renderRecent() {
+  const list = store.get("recent", []);
+  $("recentBox").hidden = !list.length;
+  $("recent").replaceChildren(...list.map(t => row(`🕘 ${t.a.name} → ${t.b.name}`, () => {
+    choose("from", t.a.lat, t.a.lon, t.a.name);
+    choose("to", t.b.lat, t.b.lon, t.b.name);
+    $("plan").click();
+  })));
+}
+[["Taj Mahal, Agra",27.1751,78.0421],["India Gate, Delhi",28.6129,77.2295],["Gateway of India, Mumbai",18.9220,72.8347],
+ ["Majestic, Bengaluru",12.9757,77.5728],["Charminar, Hyderabad",17.3616,78.4747],["Marina Beach, Chennai",13.0499,80.2824],
+ ["Howrah Bridge, Kolkata",22.5851,88.3468],["Hawa Mahal, Jaipur",26.9239,75.8267],["Mysuru Palace",12.3052,76.6552],
+ ["Golden Temple, Amritsar",31.6200,74.8765],["Varanasi Ghats",25.3109,83.0107],["Fort Kochi",9.9658,76.2421]].forEach(([name, lat, lon]) => {
+  const b = document.createElement("button");
+  b.className = "chip"; b.textContent = name;
+  b.onclick = () => choose("to", lat, lon, name);
+  $("chips").append(b);
+});
+$("share").onclick = async () => {
+  const data = { title:"My India trip", text:`${points.from.name} → ${points.to.name}`, url:location.href };
+  try { if (navigator.share) return await navigator.share(data); } catch (e) { return; }
+  try { await navigator.clipboard.writeText(location.href); toast("Trip link copied"); }
+  catch (e) { toast("Copy the link from the address bar"); }
+};
+$("theme").onclick = () => {
+  const dark = document.documentElement.dataset.theme === "dark" ||
+    (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "light" : "dark";
+  store.set("theme", dark ? "light" : "dark");
+};
+const savedTheme = store.get("theme", null);
+if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+
+renderRecent();
+(function openSharedTrip() {
+  const q = new URLSearchParams(location.search);
+  const ll = s => (s || "").split(",").map(Number);
+  const [fa, fo] = ll(q.get("f")), [ta, to] = ll(q.get("t"));
+  if ([fa, fo, ta, to].some(v => !isFinite(v) || v === 0)) return;
+  choose("from", fa, fo, q.get("fn") || "Start");
+  choose("to", ta, to, q.get("tn") || "Destination");
+  $("plan").click();
+})();
 </script>
 </body>
 </html>
