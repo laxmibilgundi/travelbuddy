@@ -127,7 +127,7 @@ a.opt{cursor:pointer}a.opt:hover{background:var(--soft)}
   <section><h2>🧮 Trip cost along your route</h2><div id="cost">Plan a trip to see what the journey will cost.</div></section>
   <section><h2>🚌 Buses on this trip</h2><div id="buses">Plan a trip to see buses.</div>
     <div class="actions" style="margin-top:8px"><a id="gmaps" target="_blank" rel="noopener" hidden>See bus numbers and timings in Google Maps</a></div></section>
-  <section><h2>🏛️ Famous spots on the way</h2><div id="spots">Plan a trip to see places.</div></section>
+  <section><h2>🏛️ Famous spots along your route</h2><div id="spots">Plan a trip to see places.</div><p class="note">Listed in the order you pass them, spread over the whole route.</p></section>
   <section><h2>🏨 Where to stay at your destination</h2>
     <div id="stayTabs" class="seg tools" hidden><button data-tier="all" class="on">All</button><button data-tier="budget">Budget</button><button data-tier="mid">Mid-range</button><button data-tier="premium">Premium</button></div>
     <div id="stay">Plan a trip to see places to stay.</div>
@@ -337,7 +337,7 @@ $("plan").onclick = async () => {
     saveRecent(a, b);
     history.replaceState(null, "", `?f=${a.lat.toFixed(5)},${a.lon.toFixed(5)}&fn=${encodeURIComponent(a.name)}&t=${b.lat.toFixed(5)},${b.lon.toFixed(5)}&tn=${encodeURIComponent(b.name)}`);
     buses(a, b, id);
-    famousSpots(km, id);
+    famousSpots(route.geometry.coordinates, km, id);
     findVia(id).catch(() => {});
     stays(b, id);
     if (innerWidth < 900) $("results").scrollIntoView({ behavior:"smooth" });
@@ -417,84 +417,62 @@ const PLACES = [
   ["Bannerghatta Biological Park",12.8003,77.5770]
 ];
 
-// Famous spots along the WHOLE route: the route is split into stretches of about
-// 150 km (max 10), each stretch is searched on its own, and the best spots of each
-// stretch are listed in the order you pass them.
-function famousSpots(km, id) {
+function famousSpots(coords, km, id) {
   const { S, cum } = last;
-  const total = km * 1000;
-  const n = Math.min(10, Math.max(1, Math.ceil(km / 150)));
-  const per = n === 1 ? 8 : n <= 4 ? 3 : 2; // spots kept per stretch
-  const pool = new Map();
-  let done = 0;
-
-  const measure = (name, lat, lon, wiki) => {
+  let pending = true;
+  const found = new Map();
+  const measure = (name, lat, lon, score) => {
     let d = Infinity, i = 0;
     S.forEach(([x, y], k) => { const m = map.distance([lat, lon], [y, x]); if (m < d) { d = m; i = k; } });
-    return { name, lat, lon, d, i, m:cum[i], wiki };
+    return { name, lat, lon, d, m:cum[i], score:score - d / 5000 };
   };
-  const add = s => {
-    const key = s.name.toLowerCase();
-    if (s.d <= 5000 && !pool.has(key)) pool.set(key, s);
-  };
-
+  const add = s => { const k = s.name.toLowerCase(); if (!found.has(k) || found.get(k).score < s.score) found.set(k, s); };
+  // spread the picks over the whole route: a few best spots from every stretch
   const draw = () => {
-    if (id !== trip) return;
-    const bins = Array.from({ length:n }, () => []);
-    pool.forEach(s => bins[Math.min(n - 1, Math.floor(s.m / total * n))].push(s));
-    const list = bins
-      .flatMap(b => b.sort((x, y) => (Number(y.wiki) - Number(x.wiki)) || x.d - y.d).slice(0, per))
-      .sort((x, y) => x.m - y.m);
+    const B = Math.min(12, Math.max(3, Math.ceil(km / 40))), size = km * 1000 / B;
+    const buckets = Array.from({ length:B }, () => []);
+    [...found.values()].forEach(s => buckets[Math.min(B - 1, Math.floor(s.m / size))].push(s));
+    const per = km > 150 ? 2 : 3;
+    const list = buckets.flatMap(g => g.sort((x, y) => y.score - x.score).slice(0, per)).sort((x, y) => x.m - y.m);
     spotLayer.clearLayers();
-    const rows = list.map(s => {
+    if (!list.length) return $("spots").replaceChildren(row(pending ? "Looking for famous spots along your route..." : "No famous spots found along this route."));
+    $("spots").replaceChildren(...list.map(s => {
       const pin = L.circleMarker([s.lat, s.lon], { radius:7, color:"#b45309", fillOpacity:0.8 })
         .bindPopup(s.name).addTo(spotLayer);
-      const from = s.m < 1000 ? "at the start" : `${Math.round(s.m / 1000)} km from start`;
-      return row(`⭐ ${s.name} · ${from} (${(s.d / 1000).toFixed(1)} km off route)`, () => {
+      const from = s.m < 30000 ? (s.m / 1000).toFixed(1) : Math.round(s.m / 1000);
+      return row(`⭐ ${s.name} · ${from} km from start (${(s.d / 1000).toFixed(1)} km off route)`, () => {
         map.setView([s.lat, s.lon], 15);
         pin.openPopup();
         $("map").scrollIntoView({ behavior:"smooth", block:"center" });
       });
-    });
-    if (done < n) rows.unshift(row(`Searching along the route... (${done} of ${n} stretches done)`));
-    else if (!rows.length) rows.push(row("No famous spots found along this route."));
-    $("spots").replaceChildren(...rows);
+    }));
   };
-
-  // built-in Bengaluru landmarks, shown instantly when the route passes them
-  PLACES.forEach(([nm, la, lo]) => {
-    const s = measure(nm, la, lo, true);
-    if (s.d <= 2000) add(s);
-  });
+  // built-in Bengaluru landmarks, shown instantly
+  PLACES.forEach(([n, la, lo]) => { const s = measure(n, la, lo, 3); if (s.d <= 2000) add(s); });
   draw();
-
-  // one search per stretch, results appear as each stretch finishes
+  // landmarks along every stretch of the route (OpenStreetMap), shown as they arrive
+  const chunks = Math.min(10, Math.max(1, Math.ceil(km / 150))), R = km > 150 ? 4000 : 2000;
   (async () => {
-    for (let k = 0; k < n; k++) {
+    for (let c = 0; c < chunks; c++) {
       if (id !== trip) return;
-      const lo = total * k / n, hi = total * (k + 1) / n;
-      const idx = [];
-      S.forEach((_, j) => { if (cum[j] >= lo && cum[j] <= hi) idx.push(j); });
-      if (idx.length) {
-        const want = Math.min(25, Math.max(2, Math.ceil((hi - lo) / 6000)));
-        const step = Math.max(1, Math.floor(idx.length / want));
-        const pts = idx.filter((_, j) => j % step === 0).map(j => `${S[j][1].toFixed(4)},${S[j][0].toFixed(4)}`).join(",");
-        const area = `around:4000,${pts}`;
-        const query = `[out:json][timeout:25];(nwr(${area})[tourism~"^(attraction|museum|viewpoint|zoo|theme_park)$"][name][wikidata];nwr(${area})[historic~"^(monument|fort|castle|palace|temple|archaeological_site)$"][name][wikidata];);out center 60;`;
-        try {
-          const data = await overpass(query);
-          if (id !== trip) return;
-          data.elements.forEach(e => {
-            const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon, t = e.tags || {};
-            const name = t["name:en"] || t.name;
-            if (lat == null || !name) return;
-            add(measure(name, lat, lon, !!t.wikipedia));
-          });
-        } catch (e) {} // a failed stretch just shows fewer spots
-      }
-      done++;
-      draw();
+      const seg = S.slice(Math.floor(S.length * c / chunks), Math.min(S.length, Math.floor(S.length * (c + 1) / chunks) + 1));
+      const pts = seg.filter((_, i) => i % Math.ceil(seg.length / 30) === 0).map(([x, y]) => `${y.toFixed(4)},${x.toFixed(4)}`).join(",");
+      if (!pts) continue;
+      const area = `around:${R},${pts}`;
+      const query = `[out:json][timeout:25];(nwr(${area})[tourism~"^(attraction|museum|viewpoint|zoo|theme_park)$"][name][wikidata];nwr(${area})[historic~"^(monument|fort|castle|palace|temple|archaeological_site)$"][name][wikidata];);out center 80;`;
+      try {
+        const data = await overpass(query);
+        if (id !== trip) return;
+        data.elements.forEach(e => {
+          const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon, t = e.tags;
+          if (lat == null || !t.name) return;
+          add(measure(t["name:en"] || t.name, lat, lon, 1 + (t.wikipedia ? 2 : 0) + (t.tourism === "attraction" ? 1 : 0)));
+        });
+        draw();
+      } catch (e) {}
     }
+    pending = false;
+    if (id === trip) draw();
   })();
 }
 
