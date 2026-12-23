@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://laxmibilgundi.github.io/sitemap.xml
+Sitemap: https://laxmibilgundi.github.io/travelbuddy/sitemap.xml
