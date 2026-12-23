@@ -1,0 +1,5 @@
+
+User-agent: *
+Allow: /
+
+Sitemap: https://laxmibilgundi.github.io/sitemap.xml
